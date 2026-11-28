@@ -310,15 +310,6 @@
 </div>
 <div id="observerSignedIn" hidden>
  <p id="observerLastSent">Waiting for first sync…</p>
- <div class="observer-password-setup">
-  <div class="observer-auth-heading">ONE-TIME SETUP · ENABLE LOGIN WITHOUT EMAIL</div>
-  <p>Already signed in on this browser? Create a VANTYR password here, then use that same email and password in the Android app. This keeps your existing owner identity and DM permissions.</p>
-  <label class="observer-label">Create a password (12+ characters)
-   <input id="observerNewPassword" type="password" autocomplete="new-password" minlength="12" placeholder="Choose a strong password"/></label>
-  <label class="observer-label">Confirm password
-   <input id="observerConfirmPassword" type="password" autocomplete="new-password" minlength="12" placeholder="Repeat the password"/></label>
-  <div class="observer-buttons"><button type="button" id="observerSavePassword" class="gold-btn">🔐 Set Password For Android</button></div>
- </div>
  <div class="observer-buttons"><button id="observerNewLink" class="gold-btn" type="button">✦ Create / Replace DM Link</button><button id="observerRevoke" class="ghost-btn" type="button">Revoke DM Link</button></div>
 <p id="observerLinkHint" class="observer-note">Your DM should keep the full private invitation URL. You only need to generate it once.</p>
  <div id="observerGeneratedWrap" hidden>
@@ -329,6 +320,15 @@
  </div>
  <div class="observer-buttons"><button type="button" id="observerSignOut" class="ghost-btn">Sign Out on This Device</button></div>
 </div>
+ <div class="observer-password-setup" id="observerPasswordSetup" hidden>
+  <div class="observer-auth-heading">ONE-TIME SETUP · ENABLE LOGIN WITHOUT EMAIL</div>
+  <p>Already signed in on this browser? Create a VANTYR password here, then use that same email and password in the Android app. This keeps your existing owner identity and DM permissions.</p>
+  <label class="observer-label">Create a password (12+ characters)
+   <input id="observerNewPassword" type="password" autocomplete="new-password" minlength="12" placeholder="Choose a strong password"/></label>
+  <label class="observer-label">Confirm password
+   <input id="observerConfirmPassword" type="password" autocomplete="new-password" minlength="12" placeholder="Repeat the password"/></label>
+  <div class="observer-buttons"><button type="button" id="observerSavePassword" class="gold-btn">🔐 Set Password For Android</button></div>
+ </div>
 <p class="hint">Sync is optional. Vantyr's normal offline HP tracker and other mechanics continue working if the internet is unavailable.</p>
 </section></div><div class="emperor-overlay" id="emperorShareDialog" hidden>
   <section class="emperor-share-panel" role="dialog" aria-modal="true" aria-labelledby="emperorShareTitle">
