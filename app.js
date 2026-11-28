@@ -151,7 +151,7 @@ const RITE_TYPES={none:{name:'No Rite',type:''},dawn:{name:'Rite of the Dawn',ty
 function riteState(weapon){return data.rites[weapon]}
 function riteDiceFor(weapon,crit=false){const r=riteState(weapon);if(!r.active||r.type==='none')return null;const base=rollDice('1d8',crit);const extra=r.type==='dawn'&&r.undead?rollDice('1d8',crit):null;return {type:RITE_TYPES[r.type].type,parts:base.rolled.concat(extra?.rolled||[]),total:base.total+(extra?.total||0),undead:!!extra}}
 function riteDescription(weapon,crit=false){const result=riteDiceFor(weapon,crit);return result?{amount:result.total,txt:` + ${result.parts.join('+')} ${result.type} rite${result.undead?' (Undead +1 hemocraft die)':''}`}:{amount:0,txt:''}}
-function renderRites(){for(const key of ['starshot','martyr','fangs']){const r=riteState(key);const select=el('rite-'+key);select.value=r.type;select.disabled=r.locked;el('rite-active-'+key).checked=r.active;el('rite-active-'+key).disabled=r.type==='none';el('rite-lock-'+key).textContent=r.locked?'🔒 Locked — Unlock':'🔓 Lock selected Rite';const special=el('rite-undead-wrap-'+key);special.hidden=r.type!=='dawn';el('rite-undead-'+key).checked=r.undead;el('rite-undead-'+key).disabled=!r.active;const status=el('rite-status-'+key);status.textContent=r.active?`${RITE_TYPES[r.type].name} · +1d8 ${RITE_TYPES[r.type].type}${r.type==='dawn'&&r.undead?' · +1d8 vs Undead':''}`:'No active rite';status.classList.toggle('active',r.active);el('rite-dawn-benefits-'+key).hidden=!(r.active&&r.type==='dawn')}}
+function renderRites(){for(const key of ['starshot','martyr','fangs']){const r=riteState(key);const select=el('rite-'+key);select.value=r.type;select.disabled=r.locked;el('rite-active-'+key).checked=r.active;el('rite-active-'+key).disabled=r.type==='none';el('rite-lock-'+key).textContent=r.locked?'🔒 Locked — Unlock':'🔓 Lock selected Rite';const special=el('rite-undead-wrap-'+key);special.hidden=r.type!=='dawn';el('rite-undead-'+key).checked=r.undead;el('rite-undead-'+key).disabled=!r.active;const direct=el('rite-action-'+key);if(direct){direct.textContent=r.active?'✓ Active · Tap to Deactivate':'🩸 Activate Rite · 1d8 HP';direct.disabled=r.type==='none';direct.setAttribute('aria-pressed',String(r.active));}const status=el('rite-status-'+key);status.textContent=r.active?`${RITE_TYPES[r.type].name} · +1d8 ${RITE_TYPES[r.type].type}${r.type==='dawn'&&r.undead?' · +1d8 vs Undead':''}`:'No active rite';status.classList.toggle('active',r.active);el('rite-dawn-benefits-'+key).hidden=!(r.active&&r.type==='dawn')}}
 const RITE_WEAPON_NAMES={starshot:'Starshot Crossbow',martyr:'Martyr Crossbow',fangs:'Vampire Fangs'};
 let riteActivationOpen=false;
 function confirmCrimsonRite(weapon,rite){
@@ -211,6 +211,8 @@ function activateConfirmedRite(key,r){
  const afterHp=Math.max(0,previousHp-cost);
  r.active=true;
  data.currentHp=afterHp;
+ // Persist the confirmed activation and HP payment before displaying the roll dialog.
+ save();renderHp();renderRites();
  activeDiceTray=key;
  recentDice=[{sides:8,value:cost}];
  pendingAttackResult=null;pendingCheckResult=null;
@@ -227,39 +229,59 @@ function activateConfirmedRite(key,r){
  document.dispatchEvent(new CustomEvent('vantyr:hp-updated'));
 }
 function setupRites(){
- for(const key of ['starshot','martyr','fangs']){
+ const weapons=['starshot','martyr','fangs'];
+ let pending=false;
+ async function toggle(key,wantActive){
   const r=riteState(key);
+  if(pending)return;
+  if(!wantActive){
+   if(!r.active)return;
+   r.active=false;r.undead=false;
+   save();renderRites();
+   record(key.toUpperCase()+': Rite deactivated. No activation cost.');
+   return;
+  }
+  if(r.active||r.type==='none')return;
+  pending=true;
+  const type=r.type;
+  // The confirmation is entirely owned by this control; no HP is touched until accepted.
+  try{
+   const accepted=await confirmCrimsonRite(key,type);
+   if(!accepted||r.type!==type||r.active)return;
+   activateConfirmedRite(key,r);
+  }catch(err){
+   console.error('Crimson Rite activation error',err);
+   const area=el('rite-status-'+key);
+   if(area)area.textContent='Activation issue · please try again';
+  }finally{pending=false;renderRites()}
+ }
+ for(const key of weapons){
+  const r=riteState(key),checkbox=el('rite-active-'+key);
+  const control=document.createElement('button');
+  control.type='button';control.id='rite-action-'+key;control.className='rite-action-direct';
+  control.setAttribute('aria-controls','rite-active-'+key);
+  const root=checkbox.closest('.rite-controls')||checkbox.parentElement;
+  root.append(control);
   el('rite-'+key).addEventListener('change',e=>{
-   if(r.locked)return;
+   if(r.locked){renderRites();return}
    r.type=e.target.value;r.active=false;r.undead=false;save();renderRites()
   });
-  el('rite-active-'+key).addEventListener('change',async e=>{
+  checkbox.addEventListener('change',e=>{
    const requested=e.target.checked;
-   // Always revert the DOM checkbox to the last committed state
-   // while we wait for consent, including cancellation / Escape.
    renderRites();
-   if(!requested){
-    if(!r.active)return;
-    r.active=false;r.undead=false;
-    record(key.toUpperCase()+': Rite deactivated. No HP cost for deactivation.');
-    renderRites();return;
-   }
-   if(r.active||r.type==='none'||riteActivationOpen)return;
-   const selectedType=r.type;
-   const confirmed=await confirmCrimsonRite(key,selectedType);
-   if(!confirmed)return;
-   // A concurrent change must not activate a stale rite.
-   if(r.type!==selectedType||r.active)return;
-   activateConfirmedRite(key,r);
+   toggle(key,requested);
   });
+  control.addEventListener('click',()=>toggle(key,!r.active));
   el('rite-lock-'+key).addEventListener('click',()=>{
    r.locked=!r.locked;
    record(key.toUpperCase()+': Rite selection '+(r.locked?'locked':'unlocked')+'.');
    renderRites()
   });
-  el('rite-undead-'+key).addEventListener('change',e=>{r.undead=e.target.checked;save();renderRites()})
+  el('rite-undead-'+key).addEventListener('change',e=>{r.undead=e.target.checked;save();renderRites()});
  }
+ renderRites();
 }
+
 
 function paralysisSelected(){return data.martyr.paralyzedTurns>0 && data.paralysisTarget.selected}
 function paralysisAutoCrit(){return paralysisSelected() && data.paralysisTarget.distance==='close'}
