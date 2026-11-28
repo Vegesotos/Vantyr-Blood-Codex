@@ -17,3 +17,11 @@
 @keyframes rite-modal-enter{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
 @media(max-width:760px){.rite-confirm-card{padding:20px 17px}.rite-confirm-actions{flex-direction:column-reverse}.rite-confirm-actions button{width:100%}}
 @media(prefers-reduced-motion:reduce){.rite-confirm-card{animation:none}}
+
+/* Direct Rite activation button: robust for touch and mouse, independent of checkboxes */
+.rite-controls{flex-wrap:wrap}
+.rite-action-direct{display:block;width:100%;margin-top:8px;min-height:48px;padding:12px 15px;cursor:pointer;border:1px solid #d59a9d;border-radius:12px;background:linear-gradient(125deg,#82334d,#4c233e);color:#fff3e5;font:800 13px/1.35 system-ui;box-shadow:0 6px 15px #0005}
+.rite-action-direct[aria-pressed=true]{background:linear-gradient(125deg,#315b48,#223f3b);border-color:#86b39b;color:#eaffef}
+.rite-action-direct:disabled{opacity:.5;cursor:not-allowed}
+.rite-action-direct:focus-visible{outline:2px solid #ffe6aa;outline-offset:3px}
+.rite-action-direct:active{transform:scale(.985)}
