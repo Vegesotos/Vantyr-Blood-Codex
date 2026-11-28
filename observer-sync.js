@@ -16,6 +16,7 @@ let pendingTimer=0;
 try{session=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 function saveSession(){try{if(session)localStorage.setItem(KEY,JSON.stringify(session));else localStorage.removeItem(KEY)}catch(e){}}
 function status(text,kind=''){if($('observerStatus')){$('observerStatus').textContent=text;$('observerStatus').dataset.kind=kind;}}
+function showPasswordSetup(){const panel=$('observerPasswordSetup');if(panel)panel.hidden=!session;}
 async function request(path,{body,method='POST',auth=false}={}){
   let token='';
   if(auth){
@@ -109,14 +110,14 @@ async function claim(){
   try{
     status('Checking owner authorization…');
     await callRpc('vantyr_observer_claim',{});
-    approved=true;
+    approved=true;showPasswordSetup();
     $('observerSignedOut').hidden=true;$('observerSignedIn').hidden=false;
     displaySavedLink();
     status('Connected · owner authenticated','good');
     await publish();
     await publishInitiativeLast();
   }catch(err){
-    approved=false;
+    approved=false;showPasswordSetup();
     $('observerSignedOut').hidden=false;$('observerSignedIn').hidden=true;
     status('Setup incomplete: '+err.message,'bad');
   }
@@ -151,14 +152,14 @@ async function passwordLogin(){
    const response=await request('/auth/v1/token?grant_type=password',{body:{email,password:pwd}});
    if(!response.access_token||!response.refresh_token)throw new Error('No session returned.');
    session={access_token:response.access_token,refresh_token:response.refresh_token,expires_at:Math.floor(Date.now()/1000)+Number(response.expires_in||3600)};
-   approved=false;saveSession();$('observerPassword').value='';
+   approved=false;saveSession();showPasswordSetup();$('observerPassword').value='';
    status('Signed in. Connecting live DM sharing…','good');
    await claim();
- }catch(err){status('Password sign-in failed: '+err.message,'bad')}
+ }catch(err){status('Password sign-in failed: '+err.message+'. If you never created a VANTYR password, use an already authenticated browser session to set one first.','bad')}
  finally{btn.disabled=false;$('observerPassword').value=''}
 }
 async function setOwnerPassword(){
- if(!approved||!session){status('Open VANTYR in the browser where DM Sync already says Connected, then set a password.','bad');return}
+ if(!session){status('A previously authenticated browser session is required to set a password without an email.','bad');return}
  const one=$('observerNewPassword'),two=$('observerConfirmPassword');
  const password=one.value;
  if(password.length<12||password.length>128){status('Choose a password between 12 and 128 characters.','bad');return}
@@ -166,6 +167,8 @@ async function setOwnerPassword(){
  const btn=$('observerSavePassword');btn.disabled=true;
  status('Setting a password for your authenticated VANTYR owner account…');
  try{
+   // Supabase validates the existing browser session before allowing password changes.
+   await request('/auth/v1/user',{method:'GET',auth:true});
    await request('/auth/v1/user',{method:'PUT',body:{password},auth:true});
    one.value='';two.value='';
    status('Password saved. Now open the Android VANTYR app, choose DM Sync, and sign in using your email and this password. No new email is needed.','good');
@@ -213,7 +216,7 @@ async function verifyPastedLink(){
     const response=await request('/auth/v1/verify',{body:link});
     if(!response.access_token||!response.refresh_token)throw new Error('No session was returned. Request a new link.');
     session={access_token:response.access_token,refresh_token:response.refresh_token,expires_at:Math.floor(Date.now()/1000)+Number(response.expires_in||3600)};
-    approved=false;saveSession();
+    approved=false;saveSession();showPasswordSetup();
     $('observerPastedLink').value='';
     $('observerLinkWrap').hidden=true;
     status('Authenticated inside VANTYR. Connecting DM Sync…','good');
@@ -223,7 +226,7 @@ async function verifyPastedLink(){
     status('Verification failed: '+err.message+'. Email links are single-use; request another if the link has expired or was opened already.','bad');
   }finally{button.disabled=false}
 }
-function revokeLocal(){session=null;approved=false;lastHash='';$('observerPastedLink').value='';$('observerLinkWrap').hidden=false;saveSession();$('observerSignedOut').hidden=false;$('observerSignedIn').hidden=true;status('Signed out. Live sharing is paused.')}
+function revokeLocal(){session=null;approved=false;lastHash='';showPasswordSetup();$('observerPastedLink').value='';$('observerLinkWrap').hidden=false;saveSession();$('observerSignedOut').hidden=false;$('observerSignedIn').hidden=true;status('Signed out. Live sharing is paused.')}
 function randomToken(){
   const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -268,9 +271,9 @@ async function revoke(){
   }catch(e){status('Unable to revoke link: '+e.message,'bad')}
 }
 function wire(){
-  acceptRedirect();
+  acceptRedirect();showPasswordSetup();
   $('observerSettingsBtn').addEventListener('click',()=>{
-    $('observerSettings').hidden=false;
+    $('observerSettings').hidden=false;showPasswordSetup();
     if(approved)displaySavedLink();
     if(session&&!approved)claim();
   });
