@@ -30,13 +30,21 @@ async function request(path,{body,method='POST',auth=false}={}){
     if(!session?.access_token)throw new Error('Sign in to your VANTYR owner account first.');
     token=session.access_token;
   }
-  const result=await fetch(api+path,{method,cache:'no-store',headers:{
-    'apikey':cfg.publishableKey,'Content-Type':'application/json',
-    ...(token?{'Authorization':'Bearer '+token}:{})
-  },body:body===undefined?undefined:JSON.stringify(body)});
-  let obj;try{obj=await result.json()}catch(e){obj={}};
-  if(!result.ok)throw new Error(obj.message||obj.msg||obj.error_description||obj.error||'Supabase returned HTTP '+result.status);
-  return obj;
+  // Never leave the Android UI stuck forever if Supabase is paused or recovering.
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+    const result=await fetch(api+path,{method,cache:'no-store',signal:controller.signal,headers:{
+      'apikey':cfg.publishableKey,'Content-Type':'application/json',
+      ...(token?{'Authorization':'Bearer '+token}:{})
+    },body:body===undefined?undefined:JSON.stringify(body)});
+    let obj;try{obj=await result.json()}catch(e){obj={}};
+    if(!result.ok)throw new Error(obj.message||obj.msg||obj.error_description||obj.error||'Supabase returned HTTP '+result.status);
+    return obj;
+  }catch(err){
+    if(err?.name==='AbortError')throw new Error('DM backend timed out. It may still be restarting; no character data was changed.');
+    throw err;
+  }finally{clearTimeout(timeout)}
 }
 async function ensureSession(){
   if(!session)return;
