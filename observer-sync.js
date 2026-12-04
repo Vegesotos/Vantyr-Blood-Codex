@@ -136,7 +136,7 @@ async function claim(){
     approved=false;showPasswordSetup();
     $('observerSignedOut').hidden=false;$('observerSignedIn').hidden=true;
     const message=String(err.message||err);
-    const offline=/fetch|network|timeout|http 50[0-9]|unavailable/i.test(message);
+    const offline=/fetch|network|timeout|timed out|http 50[0-9]|unavailable/i.test(message);
     retryAllowed=offline;
     status((offline?'DM server temporarily unavailable. Will retry automatically. ':'DM login not connected: ')+message,offline?'':'bad');
   }finally{claimInFlight=false}
