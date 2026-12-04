@@ -11,7 +11,7 @@ const KEY='vantyr-observer-owner-session-v1';
 const DM_LINK_KEY='vantyr-observer-private-link-v1';
 const api=cfg.url.replace(/\/$/,'');
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,Number(v)||0));
-let session=null,approved=false,busy=false,lastHash='',lastPublished=null;
+let session=null,approved=false,busy=false,lastHash='',lastPublished=null,claimInFlight=false,lastClaimAttempt=0;
 let pendingTimer=0;
 try{session=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 function saveSession(){try{if(session)localStorage.setItem(KEY,JSON.stringify(session));else localStorage.removeItem(KEY)}catch(e){}}
@@ -112,21 +112,25 @@ async function publishInitiativeLast(){
   }catch(e){}
 }
 async function claim(){
-  if(!session)return;
+  if(!session||claimInFlight)return;
+  claimInFlight=true;lastClaimAttempt=Date.now();
   try{
-    status('Checking owner authorization…');
+    status('Checking owner authorization and DM connection…');
     await callRpc('vantyr_observer_claim',{});
     approved=true;showPasswordSetup();
     $('observerSignedOut').hidden=true;$('observerSignedIn').hidden=false;
     displaySavedLink();
     status('Connected · owner authenticated','good');
+    lastHash='';
     await publish();
     await publishInitiativeLast();
   }catch(err){
     approved=false;showPasswordSetup();
     $('observerSignedOut').hidden=false;$('observerSignedIn').hidden=true;
-    status('Setup incomplete: '+err.message,'bad');
-  }
+    const message=String(err.message||err);
+    const offline=/fetch|network|timeout|http 50[0-9]|unavailable/i.test(message);
+    status((offline?'DM server temporarily unavailable. Will retry automatically. ':'DM login not connected: ')+message,offline?'':'bad');
+  }finally{claimInFlight=false}
 }
 async function publish(){
   if(!approved||busy)return;
@@ -340,7 +344,12 @@ function wire(){
   document.addEventListener('vantyr:sync-dirty',schedulePublish);
   document.addEventListener('vantyr:initiative-update',e=>{publishInitiative(e.detail).catch(x=>status(x.message,'bad'))});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')$('observerSettings').hidden=true});
-  setInterval(()=>{if(approved)publish().catch(e=>status(e.message,'bad'))},Number(cfg.pollIntervalMs)||2500);
+  setInterval(()=>{
+    if(approved)publish().catch(e=>status(e.message,'bad'));
+    else if(session && !claimInFlight && Date.now()-lastClaimAttempt>30000 && navigator.onLine!==false){
+      claim().catch(e=>status('Connection retry failed: '+e.message,'bad'));
+    }
+  },Number(cfg.pollIntervalMs)||2500);
   if(session)claim();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wire);else wire();
