@@ -11,7 +11,7 @@ const KEY='vantyr-observer-owner-session-v1';
 const DM_LINK_KEY='vantyr-observer-private-link-v1';
 const api=cfg.url.replace(/\/$/,'');
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,Number(v)||0));
-let session=null,approved=false,busy=false,lastHash='',lastPublished=null,claimInFlight=false,lastClaimAttempt=0;
+let session=null,approved=false,busy=false,lastHash='',lastPublished=null,claimInFlight=false,lastClaimAttempt=0,retryAllowed=true;
 let pendingTimer=0;
 try{session=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 function saveSession(){try{if(session)localStorage.setItem(KEY,JSON.stringify(session));else localStorage.removeItem(KEY)}catch(e){}}
@@ -117,7 +117,7 @@ async function claim(){
   try{
     status('Checking owner authorization and DM connection…');
     await callRpc('vantyr_observer_claim',{});
-    approved=true;showPasswordSetup();
+    approved=true;retryAllowed=true;showPasswordSetup();
     $('observerSignedOut').hidden=true;$('observerSignedIn').hidden=false;
     displaySavedLink();
     status('Connected · owner authenticated','good');
@@ -129,6 +129,7 @@ async function claim(){
     $('observerSignedOut').hidden=false;$('observerSignedIn').hidden=true;
     const message=String(err.message||err);
     const offline=/fetch|network|timeout|http 50[0-9]|unavailable/i.test(message);
+    retryAllowed=offline;
     status((offline?'DM server temporarily unavailable. Will retry automatically. ':'DM login not connected: ')+message,offline?'':'bad');
   }finally{claimInFlight=false}
 }
@@ -186,7 +187,7 @@ async function passwordLogin(){
    const response=await request('/auth/v1/token?grant_type=password',{body:{email,password:pwd}});
    if(!response.access_token||!response.refresh_token)throw new Error('No session returned.');
    session={access_token:response.access_token,refresh_token:response.refresh_token,expires_at:Math.floor(Date.now()/1000)+Number(response.expires_in||3600)};
-   approved=false;saveSession();showPasswordSetup();$('observerPassword').value='';
+   approved=false;retryAllowed=true;saveSession();showPasswordSetup();$('observerPassword').value='';
    status('Signed in. Connecting live DM sharing…','good');
    inlineFeedback('observerLoginFeedback','Login accepted. Verifying DM sharing permissions…','good');
    await claim();
@@ -346,7 +347,7 @@ function wire(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape')$('observerSettings').hidden=true});
   setInterval(()=>{
     if(approved)publish().catch(e=>status(e.message,'bad'));
-    else if(session && !claimInFlight && Date.now()-lastClaimAttempt>30000 && navigator.onLine!==false){
+    else if(session && retryAllowed && !claimInFlight && Date.now()-lastClaimAttempt>30000 && navigator.onLine!==false){
       claim().catch(e=>status('Connection retry failed: '+e.message,'bad'));
     }
   },Number(cfg.pollIntervalMs)||2500);
