@@ -50,3 +50,12 @@
 .observer-legacy-login[open] summary{margin-bottom:10px}
 .observer-password-login input,.observer-password-setup input{min-height:45px;font-size:16px}
 #observerPasswordLogin,#observerSavePassword{width:100%;min-height:47px}
+
+/* DM authentication feedback is always visible next to its button on mobile */
+.observer-inline-feedback{display:block;font-size:12px!important;line-height:1.55;border-left:3px solid #aa8793;padding:10px 11px;margin:9px 0!important;background:#241924;border-radius:4px 9px 9px 4px;overflow-wrap:anywhere}
+.observer-inline-feedback[data-kind=bad],#observerHealthFeedback[data-kind=bad]{border-color:#e99291;color:#ffd2d0!important;background:#3c202b}
+.observer-inline-feedback[data-kind=good],#observerHealthFeedback[data-kind=good]{border-color:#82cda3;color:#d4ffde!important;background:#1a3b2b}
+.observer-dm-health{margin:12px 0;padding:12px;background:#191520;border:1px solid #795b76;border-radius:12px}
+#observerTestConnection{width:100%;min-height:44px}
+#observerHealthFeedback{font-size:12px;line-height:1.5;margin-top:8px;padding:8px 10px;border-left:3px solid #896e81;color:#e5ced7}
+.observer-password-setup[hidden]{display:none!important}
