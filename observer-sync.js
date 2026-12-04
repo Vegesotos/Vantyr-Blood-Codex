@@ -16,7 +16,13 @@ let pendingTimer=0;
 try{session=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 function saveSession(){try{if(session)localStorage.setItem(KEY,JSON.stringify(session));else localStorage.removeItem(KEY)}catch(e){}}
 function status(text,kind=''){if($('observerStatus')){$('observerStatus').textContent=text;$('observerStatus').dataset.kind=kind;}}
-function showPasswordSetup(){const panel=$('observerPasswordSetup');if(panel)panel.hidden=!session;}
+function showPasswordSetup(){
+ const panel=$('observerPasswordSetup');if(!panel)return;
+ panel.hidden=false;
+ const hint=$('observerPasswordSessionHint'),btn=$('observerSavePassword');
+ if(hint)hint.textContent=session?'Session detected on this device. Set your permanent password here, then sign in inside the Android app.':'No VANTYR owner session exists on this device. Password setup cannot work yet. First authenticate this VANTYR account in this browser (not just the Supabase dashboard).';
+ if(btn)btn.disabled=!session;
+}
 async function request(path,{body,method='POST',auth=false}={}){
   let token='';
   if(auth){
@@ -141,11 +147,35 @@ function schedulePublish(){
   clearTimeout(pendingTimer);
   pendingTimer=setTimeout(()=>{publish().catch(e=>status(e.message,'bad'))},450);
 }
+function inlineFeedback(id,message,kind=''){
+ const e=$(id);if(!e)return;e.textContent=message;e.dataset.kind=kind;
+}
+async function checkDMConnection(){
+ const button=$('observerTestConnection');button.disabled=true;
+ inlineFeedback('observerHealthFeedback','Checking Supabase connection…');
+ try{
+  // Health check never uses or changes a character, token or DM invitation.
+  const response=await fetch(api+'/auth/v1/health',{method:'GET',cache:'no-store',headers:{apikey:cfg.publishableKey}});
+  if(!response.ok)throw new Error('Backend returned HTTP '+response.status);
+  if(!session){
+   inlineFeedback('observerHealthFeedback','Backend online. Sign in to your owner account before live HP and initiative can sync.','good');
+  }else if(!approved){
+   await claim();
+   inlineFeedback('observerHealthFeedback',approved?'Connected to DM Sync. Live character sharing available.':'Backend online, but owner authorization is not complete. See connection status.',approved?'good':'bad');
+  }else{
+   lastHash='';await publish();await publishInitiativeLast();
+   inlineFeedback('observerHealthFeedback','DM Sync check complete. See the latest sync status and timestamp above.','good');
+  }
+ }catch(err){
+  inlineFeedback('observerHealthFeedback','DM backend unavailable: '+err.message+'. Do not reset app data.','bad');
+ }finally{button.disabled=false}
+}
 async function passwordLogin(){
  const email=$('observerEmail').value.trim().toLowerCase();
  const pwd=$('observerPassword').value;
- if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){status('Enter the owner email address.','bad');return}
- if(!pwd){status('Enter your VANTYR password.','bad');return}
+ inlineFeedback('observerLoginFeedback','Checking login details…');
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){inlineFeedback('observerLoginFeedback','Enter the owner email address.','bad');return}
+ if(!pwd){inlineFeedback('observerLoginFeedback','Enter your VANTYR account password, not a one-time email code.','bad');return}
  const btn=$('observerPasswordLogin');btn.disabled=true;
  status('Signing in securely without email…');
  try{
@@ -154,25 +184,28 @@ async function passwordLogin(){
    session={access_token:response.access_token,refresh_token:response.refresh_token,expires_at:Math.floor(Date.now()/1000)+Number(response.expires_in||3600)};
    approved=false;saveSession();showPasswordSetup();$('observerPassword').value='';
    status('Signed in. Connecting live DM sharing…','good');
+   inlineFeedback('observerLoginFeedback','Login accepted. Verifying DM sharing permissions…','good');
    await claim();
- }catch(err){status('Password sign-in failed: '+err.message+'. If you never created a VANTYR password, use an already authenticated browser session to set one first.','bad')}
+ }catch(err){const msg='Sign-in failed: '+err.message+'. If you never created a permanent password, it must first be set from an already authenticated VANTYR session.';status(msg,'bad');inlineFeedback('observerLoginFeedback',msg,'bad')}
  finally{btn.disabled=false;$('observerPassword').value=''}
 }
 async function setOwnerPassword(){
- if(!session){status('A previously authenticated browser session is required to set a password without an email.','bad');return}
+ if(!session){const msg='Password cannot be set: this device has no authenticated VANTYR owner session. Sign in to the VANTYR website first, or use a previously authenticated browser.';status(msg,'bad');inlineFeedback('observerPasswordFeedback',msg,'bad');return}
  const one=$('observerNewPassword'),two=$('observerConfirmPassword');
  const password=one.value;
- if(password.length<12||password.length>128){status('Choose a password between 12 and 128 characters.','bad');return}
- if(password!==two.value){status('The passwords do not match.','bad');return}
+ if(password.length<12||password.length>128){inlineFeedback('observerPasswordFeedback','Password must contain 12–128 characters.','bad');return}
+ if(password!==two.value){inlineFeedback('observerPasswordFeedback','Passwords do not match.','bad');return}
  const btn=$('observerSavePassword');btn.disabled=true;
  status('Setting a password for your authenticated VANTYR owner account…');
+ inlineFeedback('observerPasswordFeedback','Checking your existing owner session…');
  try{
    // Supabase validates the existing browser session before allowing password changes.
    await request('/auth/v1/user',{method:'GET',auth:true});
    await request('/auth/v1/user',{method:'PUT',body:{password},auth:true});
    one.value='';two.value='';
-   status('Password saved. Now open the Android VANTYR app, choose DM Sync, and sign in using your email and this password. No new email is needed.','good');
- }catch(err){status('Password could not be set: '+err.message+'. A recent sign-in or reauthentication may be required.','bad')}
+   const msg='PASSWORD SAVED. Now sign in from the Android VANTYR app with your owner email and this password. No new email required.';
+   status(msg,'good');inlineFeedback('observerPasswordFeedback',msg,'good');
+ }catch(err){const msg='Password NOT saved: '+err.message+'. Your existing session may have expired or Supabase may require reauthentication.';status(msg,'bad');inlineFeedback('observerPasswordFeedback',msg,'bad')}
  finally{btn.disabled=false}
 }
 async function login(){
@@ -288,6 +321,7 @@ function wire(){
   $('observerSettings').addEventListener('click',e=>{if(e.target===$('observerSettings'))$('observerSettings').hidden=true});
   $('observerPasswordLogin').addEventListener('click',passwordLogin);
   $('observerSavePassword').addEventListener('click',setOwnerPassword);
+  $('observerTestConnection').addEventListener('click',checkDMConnection);
   $('observerPassword').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();passwordLogin()}});
   $('observerSendEmail').addEventListener('click',login);
   $('observerVerifyLink').addEventListener('click',verifyPastedLink);
