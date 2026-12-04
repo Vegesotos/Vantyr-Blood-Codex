@@ -282,6 +282,10 @@
 <h2 id="observerTitle">◉ DM Observer Sync <span class="observer-optional-pill">OPTIONAL</span></h2>
 <p>Allow your Dungeon Master to monitor Vantyr's HP, active Oath Forms, Blood Curses and remaining combat resources. The DM cannot edit your character.</p>
 <div id="observerStatus" role="status">Live connection is off. Your game data still saves on your device.</div>
+<div class="observer-dm-health">
+ <button id="observerTestConnection" type="button" class="ghost-btn">◉ Check DM Sync Connection</button>
+ <div id="observerHealthFeedback" role="status" aria-live="polite">Checks whether the DM Sync backend can be reached.</div>
+</div>
 <div class="observer-offline-rescue">
  <strong>⚔ PLAY VANTYR — NO LOGIN REQUIRED</strong>
  <p>DM sharing is optional. Combat, HP, weapons, abilities and dice continue to work offline and save on this device.</p>
@@ -295,7 +299,7 @@
   <div class="observer-auth-heading">RECOMMENDED · NO EMAIL REQUIRED</div>
   <label class="observer-label" for="observerPassword">VANTYR account password
    <input id="observerPassword" type="password" autocomplete="current-password" placeholder="Enter your account password"/></label>
-  <div class="observer-buttons"><button id="observerPasswordLogin" type="button" class="gold-btn">🔐 Sign In &amp; Sync With DM</button></div>
+  <div class="observer-buttons"><button id="observerPasswordLogin" type="button" class="gold-btn">🔐 Sign In &amp; Sync With DM</button></div><p class="observer-inline-feedback" id="observerLoginFeedback" role="status" aria-live="polite">Enter the password you previously created for this VANTYR owner account. This is not a one-time email code.</p>
   <p class="observer-note">To create a password, first open the VANTYR website in the browser where DM Sync is already authenticated. Under the connected account, select Set Password. Once saved, you can log in directly inside your Android app.</p>
  </div>
  <details class="observer-legacy-login"><summary>Alternative: sign in using an email link</summary>
@@ -320,14 +324,14 @@
  </div>
  <div class="observer-buttons"><button type="button" id="observerSignOut" class="ghost-btn">Sign Out on This Device</button></div>
 </div>
- <div class="observer-password-setup" id="observerPasswordSetup" hidden>
+ <div class="observer-password-setup" id="observerPasswordSetup">
   <div class="observer-auth-heading">ONE-TIME SETUP · ENABLE LOGIN WITHOUT EMAIL</div>
-  <p>Already signed in on this browser? Create a VANTYR password here, then use that same email and password in the Android app. This keeps your existing owner identity and DM permissions.</p>
+  <p id="observerPasswordSessionHint">You can set a permanent password here only when this specific browser or app already has an authenticated VANTYR owner session. Your Supabase dashboard login is a different account/session.</p>
   <label class="observer-label">Create a password (12+ characters)
    <input id="observerNewPassword" type="password" autocomplete="new-password" minlength="12" placeholder="Choose a strong password"/></label>
   <label class="observer-label">Confirm password
    <input id="observerConfirmPassword" type="password" autocomplete="new-password" minlength="12" placeholder="Repeat the password"/></label>
-  <div class="observer-buttons"><button type="button" id="observerSavePassword" class="gold-btn">🔐 Set Password For Android</button></div>
+  <div class="observer-buttons"><button type="button" id="observerSavePassword" class="gold-btn">🔐 Set Password For Android</button></div><p class="observer-inline-feedback" id="observerPasswordFeedback" role="status" aria-live="polite"></p>
  </div>
 <p class="hint">Sync is optional. Vantyr's normal offline HP tracker and other mechanics continue working if the internet is unavailable.</p>
 </section></div><div class="emperor-overlay" id="emperorShareDialog" hidden>
